@@ -607,4 +607,714 @@ cmds["desyncpos"] = {
       local hrp = player.Character.HumanoidRootPart
       self.sg = hrp.CFrame
       hrp.CFrame = self.savedpos
-   
+   end
+  end,
+  des = "Desyncs your character position from Client to Server.",
+  args = "<boolean>"
+}
+
+cmds["invis"] = {
+  type = "togcmd",
+  toggle = false,
+  sg = player.Character.HumanoidRootPart.CFrame,
+  aliases = {"invisible"},
+
+  setaatc = function(self, bool)
+    self.toggle = toboolean(bool)
+    self.sg = player.Character.HumanoidRootPart.CFrame
+    game.RunService:UnbindFromRenderStep("invis")
+    game.RunService:UnbindFromRenderStep("desyncpos")
+    cmds.desyncpos.toggle = false
+    if self.toggle then
+      game.RunService:BindToRenderStep("invis", 1, function() player.Character.HumanoidRootPart.CFrame = self.sg end)
+    else
+      task.wait()
+      player.Character.HumanoidRootPart.CFrame = self.sg
+    end
+  end,
+
+  lcallback = function(self)
+    if player.Character then
+      local hrp = player.Character.HumanoidRootPart
+      self.sg = hrp.CFrame
+      hrp.CFrame = CFrame.new(self.sg.Position.X,-15,self.sg.Position.Z)
+    end
+  end,
+  des = "Makes your character invisible to others.",
+  args = "<boolean>"
+}
+
+cmds["rmexplode"] = {
+  type = "intcmd",
+  aliases = {"rmexp", "explode", "exp", "rmx"},
+
+  callback = function(starg)
+    local pack = player.Backpack
+
+    local function atv(tool)
+      if pack:FindFirstChild(tool) then
+        pack[tool].Parent = player.Character
+      end
+      if player.Character:FindFirstChild(tool) then
+        player.Character[tool]:Activate()
+      end
+    end
+    local function goto(pos, m)
+      if not m then
+        player.Character:PivotTo(CFrame.new(pos))
+      else
+    player.Character:PivotTo(CFrame.new(player.Character.HumanoidRootPart.Position + pos))
+      end
+    end
+    local targ
+    local con = workspace.DescendantAdded:Connect(function(v)
+      task.wait(0.05)
+      if v:IsA("BasePart") and v.Name == "Mine" and v.creator.Value == player then
+        targ = v
+      end
+    end)
+
+    local targp = fgettarg(starg)
+
+    local lastpos = player.Character.HumanoidRootPart.Position
+
+    for _, v in pairs(targp) do
+      goto(v.Character.HumanoidRootPart.Position)
+      task.wait(0.2)
+      atv("RemoteMine")
+      repeat task.wait() until targ
+      con:Disconnect()
+      goto(lastpos)
+      task.wait(0.2)
+      atv("RemoteMine")
+    end
+  end,
+  des = "Kills a selected target with mines if present. Requires RemoteMine gear or the gear from the command 'mines'.",
+  args = "<target>"
+}
+
+cmds["highlight"] = {
+  type = "intcmd",
+  aliases = {},
+
+  callback = function(starg)
+    local targ = fgettarg(starg)[1]
+
+    local type = 0
+
+    local function gettool(ntarg, tool)
+      return ntarg.Backpack:FindFirstChild(tool) or ntarg.Character:FindFirstChild(tool)
+    end
+
+   if gettool(targ, "The Arkenstone") then type = 1 end
+   if not targ.Neutral then type = 2 end
+
+   local highlight = Instance.new("Highlight", targ.Character)
+   highlight.OutlineColor = Color3.new(1,1,1)
+   highlight.FillTransparency = 1
+   if type == 1 then highlight.OutlineColor = Color3.new(0,1,1) end
+   if type == 2 then highlight.OutlineColor = Color3.new(1,1,0) end
+
+   task.wait(20)
+
+   if highlight.Parent then highlight:Destroy() end
+  end,
+  des = "Highlights a selected target for 20 seconds, or until they die.",
+  args = "<target>"
+}
+
+cmds["toxified"] = {
+  type = "intcmd",
+  aliases = {"tox", "toxed"},
+
+  callback = function(bool)
+    player.Character.Toxify.Enabled = toboolean(bool)
+  end,
+
+  des = "Toggles death by toxic blocks.",
+  args = "<boolean>"
+}
+
+cmds["removelag"] = {
+  type = "intcmd",
+  aliases = {},
+
+  callback = function()
+    local bricks = workspace.Bricks
+
+    local function removelag()
+      local seenparts = {}
+      local todestroy = {}
+
+      for _, v in pairs(bricks:GetDescendants()) do
+        if v:IsA("BasePart") then
+          local key = string.format(
+            "%.2f,%.2f,%.2f|%.2f,%.2f,%.2f|%s",
+            v.Size.X, v.Size.Y, v.Size.Z,
+            v.Position.X, v.Position.Y, v.Position.Z,
+            v.Material.Name
+          )
+
+          if seenparts[key] then
+            table.insert(todestroy, v)
+          else
+            seenparts[key] = true
+          end
+        end
+      end
+
+      for _, part in ipairs(todestroy) do
+        if part and part.Parent then
+          part:Destroy()
+        end
+      end
+    end
+
+    removelag()
+  end,
+
+  des = "Removes all lag machine created with Bkit.",
+  args = ""
+}
+
+cmds["stealaudio"] = {
+  type = "intcmd",
+  aliases = {"stealsound", "stealboomboxaudio"},
+
+  callback = function(itarg)
+    local targ = fgettarg(itarg)[1]
+
+    if not targ.Character:FindFirstChild("SuperFlyGoldBoombox") then displaysystem("<font color='rgb(255,0,0)'>Error: Target is not using a boombox.</font>") return end
+
+    setclipboard(targ.Character.SuperFlyGoldBoombox.Handle.Sound.SoundId:sub(33))
+  end,
+
+  des = "Copies the Audio Asset ID of a selected target's boombox.",
+  args = "<target>"
+}
+
+cmds["paintall"] = {
+  type = "intcmd",
+  aliases = {},
+
+  callback = function()
+    local pack, char = player.Backpack, player.Character
+
+    local function gettool(tool)
+      return pack:FindFirstChild(tool) or char:FindFirstChild(tool)
+    end
+
+    local paint = gettool("PaintBucket")
+
+    if not paint then return end
+
+    local invoke = paint.Remotes.ServerControls
+
+    for i, v in pairs(workspace:GetDescendants()) do
+      if v:IsA("BasePart") then
+        paint.Parent = char
+        task.spawn(function()
+          invoke:InvokeServer("PaintPart", {Part = v, Color = Color3.new(math.random(0, 2) / 2, math.random(0, 2) / 2, math.random(0, 2) / 2)})
+        end)
+        if i % 6 == 5 then
+          task.wait()
+        end
+      end
+    end
+
+    local dc = game.ReplicatedStorage:FindFirstChild("Brick")
+    if dc then
+      paint.Parent = char
+      invoke:InvokeServer("PaintPart", {Part = dc, Color = Color3.new(math.random(0, 2) / 2, math.random(0, 2) / 2, math.random(0, 2) / 2)})
+end
+  end,
+
+  des = "Paints everything random colors. By everything I mean everything.",
+  args = ""
+}
+
+--[[
+cmds["paintallnan"] = {
+  type = "intcmd",
+  aliases = {},
+
+  callback = function()
+    
+  end,
+
+  des = "Paints everything NaN. Will cause a huge lag spike for low end devices.",
+  args = ""
+}
+]]
+
+cmds["clip"] = {
+  type = "intcmd",
+  aliases = {},
+
+  callback = function()
+    for _, v in pairs(player.Character:GetDescendants()) do
+      if v:IsA("BasePart") then v.CollisionGroupId = 0 v.CollisionGroup = "Default" end
+    end
+  end,
+
+  des = "Makes your character collide with blocks on the client.",
+  args = ""
+}
+
+cmds["chatmutebypass"] = {
+  type = "intcmd",
+  aliases = {"mutebyp", "cmutebyp", "chatmutebyp", "chatmbyp", "cmbyp"},
+
+  callback = function(...)
+    local _table = {...}
+    local msg = table.concat(_table, " ")
+    chat(msg .. " ኴኴኴlllኴኴኴ f" .. "" .. "u" .. "" .. "c" .. "" .. "k")
+  end,
+
+  des = "Send a message that bypasses mute.",
+  args = "<message>"
+}
+
+cmds["antivoid"] = {
+  type = "intcmd",
+  aliases = {},
+
+  callback = function(bool)
+    bool = toboolean(bool)
+    if bool then
+      workspace.FallenPartsDestroyHeight = 0/0
+    else
+      workspace.FallenPartsDestroyHeight = -500
+    end
+  end,
+
+  des = "Disabled death by void. Can also bypass \"/freefall nan\" and \"/maptide nan\" death.",
+  args = "<boolean>"
+}
+
+cmds["view"] = {
+  type = "intcmd",
+  aliases = {"pov"},
+
+  callback = function(targ)
+    if not targ then targ = "me" end
+    local gtarg = fgettarg(targ)[1]
+    workspace.CurrentCamera.CameraSubject = gtarg.Character.Humanoid
+  end,
+
+  des = "View the target player.",
+  args = "<target>"
+}
+
+cmds["orbit"] = {
+  type = "togcmd",
+  toggle = false,
+  targ = "",
+  rad = 8,
+  sp = 1,
+  aliases = {},
+  
+  setaatc = function(self, bool, targ, rad, sp)
+    self.toggle = toboolean(bool)
+    self.targ = fgettarg(targ)[1] or self.targ
+    self.rad = tonumber(rad) or 7
+    self.sp = tonumber(sp) or 2
+  end,
+
+  lcallback = function(self)
+    local rad, sp = self.rad, self.sp
+    local t = tick() * sp
+    local targ = self.targ
+    if not targ or not targ.Character then return end
+
+    local hrp = targ.Character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local ocf = CFrame.new(hrp.Position)
+    local tcf = hrp.CFrame
+    local opangcf = (function(x, y, z) return CFrame.Angles(-x, y + math.pi, -z) end)(tcf.Rotation:ToEulerAnglesXYZ())
+    
+    local orbit = CFrame.new(math.sin(t) * rad, 0, math.cos(t) * rad)
+    
+    local final = ocf * orbit
+    
+    player.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+    player.Character.HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+    
+    player.Character.HumanoidRootPart:PivotTo(final * opangcf)
+  end,
+  des = "Orbits a selected player.",
+  args = "<boolean>, <target name>, <radius>, <speed>"
+}
+
+cmds["verticalorbit"] = {
+  type = "togcmd",
+  toggle = false,
+  targ = "",
+  rad = 8,
+  sp = 1,
+  aliases = {"uporbit"},
+  
+  setaatc = function(self, bool, targ, rad, sp)
+    self.toggle = toboolean(bool)
+    self.targ = fgettarg(targ)[1] or self.targ
+    self.rad = tonumber(rad) or 7
+    self.sp = tonumber(sp) or 2
+  end,
+
+  lcallback = function(self)
+    if cmds["orbit"].toggle then return end
+    local rad, sp = self.rad, self.sp
+    local t = tick() * sp
+    local targ = self.targ
+    if not targ or not targ.Character then return end
+
+    local hrp = targ.Character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local ocf = CFrame.new(hrp.Position)
+    local tcf = hrp.CFrame
+    local opangcf = (function(x, y, z) return CFrame.Angles(-x, y + math.pi, -z) end)(tcf.Rotation:ToEulerAnglesXYZ())
+    
+    local orbit = CFrame.new(0, math.sin(t) * rad, math.cos(t) * rad)
+    
+    local final = ocf * orbit
+    
+    player.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+    player.Character.HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+    
+    player.Character.HumanoidRootPart:PivotTo(final * opangcf)
+  end,
+  des = "Orbits a selected player vertically.",
+  args = "<boolean>, <target name>, <radius>, <speed>"
+}
+
+cmds["antifreeze"] = {
+  type = "togcmd",
+  toggle = false,
+  aliases = {},
+  
+  setaatc = function(self, bool, targ, rad, sp)
+    self.toggle = toboolean(bool)
+  end,
+
+  lcallback = function(self)
+    if player.Character:FindFirstChild("Hielo") and player.Character.HumanoidRootPart.Anchored and player.Character.Humanoid.Health > 0 then
+      player.Character:BreakJoints()
+    end
+  end,
+  des = "Resets the character when frozen.",
+  args = "<boolean>"
+}
+
+cmds["antiblind"] = {
+  type = "togcmd",
+  toggle = false,
+  aliases = {},
+  
+  setaatc = function(self, bool)
+    self.toggle = toboolean(bool)
+  end,
+
+  lcallback = function(self)
+    player.PlayerGui.Blind.Enabled = false
+  end,
+  des = "Automatically disables the Blind gui if it is enabled.",
+  args = "<boolean>"
+}
+
+--[[
+cmds["antidrag"] = {
+  type = "togcmd",
+  toggle = false,
+  aliases = {},
+  
+  setaatc = function(self, bool)
+    self.toggle = toboolean(bool)
+    if not self.toggle then
+      player.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+      player.Character.Dragger.PermissionPolicy = Enum.DragDetectorPermissionPolicy.Everybody
+    end
+  end,
+
+  lcallback = function(self)
+    player.Character.Dragger.PermissionPolicy = Enum.DragDetectorPermissionPolicy.Nobody
+    player.Character.Humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+    player.Character.Humanoid.PlatformStand = false
+  end,
+  des = "Disables dragging for your character for others.",
+  args = "<boolean>"
+}
+]]
+
+cmds["deletedrag"] = {
+  type = "intcmd",
+  aliases = {},
+  callback = function()
+    player.Character.Dragger:Destroy()
+  end,
+  des = "Deletes the Dragger to prevent being dragged.",
+  args = ""
+}
+
+cmds["decimaldonate"] = {
+  type = "intcmd",
+  aliases = {"donatedecimals", "ddonate", "ddon", "donatedex"},
+  callback = function(targ)
+    chat(";donate " .. fgettarg(targ)[1].Name:gsub("_", "."):lower() .. " " .. tostring(math.random() + 1))
+  end,
+  des = "Donates decimals to a selected person.",
+  args = "<target>"
+}
+
+cmds["desccmds"] = {
+  type = "intcmd",
+  aliases = {},
+  callback = function(targ)
+    local res = ""
+    for i, v in pairs(cmds) do
+      local cmd = i
+      local description = "→ " .. v.des
+      local type = v.type
+      local args, alias
+      if v.args and v.args ~= "" then
+        local esc = {
+          ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;"
+        }
+        args = v.args:gsub("[<>&]", esc)
+      end
+      if v.aliases and #v.aliases > 0 then
+        alias = table.concat(v.aliases, ", ")
+      end
+      res ..= cmd .. "\n" .. description .. "\nType: " .. type
+      if args then
+        res ..= "\nArguments: " .. args
+      end
+      if alias then
+        res ..= "\nAliases: " .. alias
+      end
+      res ..= "\n"
+      displaysystem("<font color='rgb(0,255,255)'>" .. res .. "</font>")
+      res = ""
+    end
+  end,
+  des = "Shows all commands with descriptions, aliases and arguments.",
+  args = ""
+}
+
+cmds["scmds"] = {
+  type = "intcmd",
+  aliases = {},
+  callback = function(targ)
+    local concatcmds = ""
+    for i, v in pairs(cmds) do
+      if v.type ~= "deprecated" then
+        concatcmds ..= i .. ", "
+      else
+        concatcmds ..= "<font color='rgb(255,0,0)'>" .. i .. " (deprecated)</font>, "
+      end
+    end
+    displaysystem("<font color='rgb(0,255,255)'>Commands: " .. concatcmds:sub(1, #concatcmds - 2) .. "</font>")
+  end,
+  des = "Simply just shows the commands without the descriptions or arguments.",
+  args = ""
+}
+
+cmds["reset"] = {
+  type = "intcmd",
+  aliases = {"res", "r"},
+  callback = function(targ)
+    player.Character:BreakJoints()
+  end,
+  des = "Resets character.",
+  args = ""
+}
+
+cmds["fling"] = {
+  type = "intcmd",
+  aliases = {},
+  callback = function(targ, amount)
+    local gtargs = {}
+    for _, v in pairs(fgettarg(targ)) do
+      table.insert(gtargs, v.Name)
+    end
+    fling(gtargs, Vector3.new(9e9, 9e9, 9e9), amount and (amount ~= "inf" and tonumber(amount) or math.huge) or 5)
+  end,
+  des = "Flings a selected player or others.",
+  args = "<target>"
+}
+
+cmds["voidfling"] = {
+  type = "intcmd",
+  aliases = {"void"},
+  callback = function(targ)
+    local gtargs = {}
+    for _, v in pairs(fgettarg(targ)) do
+      table.insert(gtargs, v.Name)
+    end
+    vfling(gtargs, Vector3.new(0, -9e9, 0), amount and (amount ~= "inf" and tonumber(amount) or math.huge) or 5)
+  end,
+  des = "Flings a selected player or others into the void.",
+  args = "<target>"
+}
+
+cmds["goto"] = {
+  type = "intcmd",
+  aliases = {"tp", "tpto", "teleport", "teleportto"},
+  callback = function(targ)
+    if targ:lower() ~= "undermap" then
+      local target = fgettarg(targ)[1]
+      if (not target or not target.Character) then return end
+      local hrp = target.Character:FindFirstChild("HumanoidRootPart")
+      if not hrp then return end
+      player.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+      player.Character.HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+      local cf = hrp.CFrame
+      player.Character:PivotTo(cf)
+      cmds.desyncpos.sg = cf
+      cmds.invis.sg = cf
+    else
+      player.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+      player.Character.HumanoidRootPart.AssemblyAngularVelocity = Vector3.zero
+      local cf = CFrame.new(player.Character:GetPivot().Position.X, workspace.Spawn.Position.Y - 4, player.Character:GetPivot().Position.Z)
+      player.Character:PivotTo(cf)
+      cmds.desyncpos.sg = cf
+      cmds.invis.sg = cf
+    end
+  end,
+  des = "Teleports to a selected player, or to underground of the argument is 'undermap'.",
+  args = "<target>"
+}
+
+cmds["tospawn"] = {
+  type = "intcmd",
+  aliases = {"tpspawn", "tptospawn", "teleportspawn", "teleporttospawn"},
+  callback = function()
+    local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    hrp.AssemblyLinearVelocity = Vector3.zero
+    hrp.AssemblyAngularVelocity = Vector3.zero
+    local cf = CFrame.new(workspace.Spawn.Position + Vector3.new(0,3,0))
+    player.Character:PivotTo(cf)
+    cmds.desyncpos.sg = cf
+    cmds.invis.sg = cf
+  end,
+  des = "Teleports to the spawnpoint.",
+  args = ""
+}
+
+cmds["killbuilding"] = {
+  type = "deprecated",
+  aliases = {"breakbkit"},
+  callback = function()
+    local dc = game:GetService("ReplicatedStorage"):FindFirstChild("Brick")
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    firev("Delete", {dc, char.HumanoidRootPart.Position}, {"Script", "Event"})
+  end,
+  des = "Kills building for everyone. Now patched, but back then it was most overpowered. Maji will never forget it's presence...",
+  args = ""
+}
+
+cmds["deleverything"] = {
+  type = "intcmd",
+  aliases = {"griefall", "delbuilds", "griefeverything"},
+  callback = function()
+    local function blocksstillexist(cont)
+      if not cont then return false end
+      for _, v in ipairs(cont:GetDescendants()) do
+        if v:IsA("BasePart") then
+          return true
+        end
+      end
+      return false
+    end
+
+    local bricks = workspace:FindFirstChild("Bricks")
+    if not bricks then return end
+
+    while blocksstillexist(bricks) do
+      for _, v in ipairs(bricks:GetDescendants()) do
+        if v:IsA("BasePart") and v.Parent then
+          task.wait(0.01)
+          firev("Delete", {v, player.Character.HumanoidRootPart.Position}, {"Script", "Event"})
+        end
+      end
+      task.wait()
+    end
+  end,
+  des = "Deletes every build including yours. This command is there if you want to do '!grief all' but can't because there is no all argument. Requires Delete in Bkit the whole time.",
+  args = ""
+}
+
+cmds["silentdeleverything"] = {
+  type = "intcmd",
+  aliases = {"silentgriefall", "silentdelbuilds", "silentgriefeverything", "sgriefall", "sdelbuilds", "sgriefeverything", "sdeleverything"},
+  callback = function()
+    local function blocksstillexist(cont)
+      if not cont then return false end
+      for _, v in ipairs(cont:GetDescendants()) do
+        if v:IsA("BasePart") then
+          return true
+        end
+      end
+      return false
+    end
+
+    local bricks = workspace:FindFirstChild("Bricks")
+
+    sfirev("Delete", {player.Character.HumanoidRootPart:FindFirstChild("Brick"), player.Character.HumanoidRootPart.Position}, {"Script", "Event"})
+    task.wait(0.1)
+    while blocksstillexist(bricks) do
+      for _, v in ipairs(bricks:GetDescendants()) do
+        if v:IsA("BasePart") and v.Parent then
+          task.wait(0.01)
+          sfirev("Delete", {v, player.Character.HumanoidRootPart.Position}, {"Script", "Event"})
+        end
+      end
+      task.wait()
+    end
+  end,
+  des = "Deletes every build including yours. This command is there if you want to do '!grief all' but can't because there is no all argument. Requires Delete in Bkit the whole time.",
+  args = ""
+}
+
+cmds["grief"] = {
+  type = "intcmd",
+  aliases = {"delbuild", "griefbuild"},
+  callback = function(targ)
+    local function fgetmodel(name)
+      if not name then return {} end
+      name = name:lower()
+
+      if name == "me" then
+        return {workspace.Bricks:FindFirstChild(player.Name)}
+
+      elseif name == "others" then
+        local t = {}
+        for _, v in ipairs(workspace.Bricks:GetChildren()) do
+          if v.Name ~= player.Name and v:IsA("Model")  then
+            t[#t+1] = v
+          end
+        end
+        return t
+
+      elseif name == "random" then
+        local p = workspace.Bricks:GetChildren()
+        if #p == 0 then return {} end
+        return {p[math.random(1, #p)]}
+
+      else
+        local t
+        for _, v in ipairs(workspace.Bricks:GetChildren()) do
+          if v.Name:lower():sub(1, #name) == name and v:isA("Model") then
+            t = v
+            break
+          end
+        end
+        if not t then
+          displaysystem("<font color='rgb(255,0,0)'>Error: Target not found. Please enter a valid target or the prefix of the target username.</font>")
+        end
+        return t and {t} or {}
+      end
+  
